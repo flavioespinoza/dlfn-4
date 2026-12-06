@@ -1,0 +1,11 @@
+{
+  "attribution": { "commit": "", "pr": "", "sessionUrl": false },
+  "permissions": {
+    "deny": [
+      "Bash(git push origin main*)",
+      "Bash(git push --force*)",
+      "Bash(gh issue create *)",
+      "Bash(gh pr merge *)"
+    ]
+  }
+}
