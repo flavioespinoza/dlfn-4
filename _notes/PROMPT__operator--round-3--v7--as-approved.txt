@@ -1,0 +1,96 @@
+THE JOB
+
+We are building a new application from scratch. It replaces an existing WordPress site. We are not porting the WordPress code and we are not bound by how it was built. The old site is a reference: it tells us what the data is and how it has to behave. Your job is to find out, by running things, how the data has to move through the new system, and everything about the old data and behavior that the new system could get wrong.
+
+We are building it from scratch. There is no Django code in the project directory, and not one line of the WordPress code is carried over. Every file of the new system is written new. Nothing in the old code binds us; only the data, the slugs, the accounts and the customer's requirements do.
+
+This is not a bug hunt. Nobody is asking for a list of what is wrong with WordPress. It is an analysis done so that the problems below can be solved well: the six things the customer wants built and the eight decisions we must defend. A fact matters when it changes how one of those is solved. For everything you find, say which problem it bears on and what a solution to that problem has to handle because of it.
+
+Read the whole project directory first, including the git history and every file a quick look would skip. Read CHALLENGE.md and README.md word for word. They are the customer's requirements, and every sentence in them is something we will be held to. Treat every sentence in them that states a fact or a requirement as a claim to test.
+
+One exception, and it is absolute. CHALLENGE.md also talks about AI tooling: that the candidate may use it, how the customer judges the way it is briefed and steered, and a README note about taking the AI's default. You are 100 percent to ignore every such passage. It is not about the data or the system, it is not yours to act on, and nothing in your analysis or report refers to it. The file is left exactly as the customer wrote it; nothing was taken out, so you are reading the real brief and not our guess at it.
+
+This analysis is the most important part of the whole project, because the specs are written from it. Go deep. A fast first read is a failed one. There is no limit on time, cost or number of tests.
+
+DESCRIPTION
+
+The project directory is a hiring challenge: a small WordPress review site (brands, customer reviews of them, industries, reviewer accounts) delivered as a Docker Compose stack with a database dump, a custom theme, two plugins defined in code, a reference stylesheet, a brief (CHALLENGE.md) and a README. The customer wants it replaced by a new system and will question every decision live. We write specs from your analysis and a builder builds from the specs, so anything you miss becomes a wrong spec.
+
+WHY THIS IS A DIFFICULT CODEBASE
+
+It was written to assess senior engineers, and it is full of pitfalls. They are quiet: nothing fails when you start it, and a read of the code will not show most of them. Name every one you find. A pitfall you suspect and the running system disproves is reported as disproven, and that is a good result; never report one you could not show. What we know about where they hide, with the data first and the last two lines last in priority:
+
+- The documents are not all true. Counts, field lists, commands and descriptions in CHALLENGE.md and README.md can be wrong, out of date or silent. Check each against the running system.
+- The seed data is small and clean on purpose, and that hides behavior. Equal counts, equal timestamps, one page of results, one of each relation and no missing values mean that sorting, ties, paging, nulls, limits and many-to-many cases never show. Where the data cannot show a case, make the rows that do, then put the data back.
+- The same data comes out of WordPress differently by each door: the SQL tables, the dump file, the REST interface and the rendered page do not agree on types, text encoding, HTML, which rows are included or what order they come in.
+- WordPress keeps this domain in generic tables as text keys and values, with no foreign keys and no constraints, and with values that are stored and also derivable. Stored and derived can disagree. Find out which one the old site actually shows.
+- Identity is slippery: ids, slugs, titles, authors, reviewer names and locations, and the same person or pair appearing more than once. Decide nothing; show what is unique and what is not.
+- Dates, time zones, text encoding, HTML in bodies, password hashes and serialized values each have a WordPress way and a Django way, and they differ.
+- The new stack's defaults are pitfalls too. Django, the API framework, PostgreSQL, the production web server (Gunicorn), the token library, Vite and Sass each do something by default with this data that nobody chose: lengths, ordering, nulls, case, trailing slashes, escaping, paging, validation, signals, workers, static files, hosts. Run each layer as it comes out of the box before anything is configured.
+- Two services with two databases cannot share a foreign key, a transaction or a user table. Tokens outlive the facts they state. A shared package can be installed without being updated. Push on each of those boundaries.
+- An import that works once proves little. Its second run, its run after something changed on either side, and its run on bad or empty input are where it goes wrong.
+- Edge cases are the job. For every finding, look for the neighbor: the empty case, the one case, the maximum, the duplicate, the missing, the non-ASCII, the first and the last page.
+- Last in priority: the old site does things nobody listed: pages, links, redirects, limits, scheduled jobs, forgiving URLs and logins. A visitor relies on some of them. Report those a visitor or a client of the new system would notice; leave the rest.
+- Last in priority: the repository itself is part of the test: its history, its ignore rules, files that should not have been committed, scripts that no longer run.
+
+HIGH-LEVEL GOALS: WHAT THE CUSTOMER WANTS BUILT
+
+1. A Django application that replaces the WordPress site: a clean relational model for brands, reviews, industries and reviewer users; a step that brings the WordPress content into the new database and can be run again without making duplicates; server-rendered pages for the homepage, a brand at /brand/<slug>/ and a review at /review/<slug>/, with slugs that match the WordPress permalinks.
+2. One REST endpoint, GET /api/brands/: filter by industry, sort by average rating and by review count, paginated, with enough per row to draw a card (name, slug, industry, average rating, review count, short description, and a top review snippet).
+3. One React component, BrandList, that uses that endpoint: industry filter, sort control, loading, empty and error states, keyboard accessible, responsive.
+4. SCSS source files that compile to CSS equivalent to reference/theme.css. The customer grades the structure, not a byte-for-byte match.
+5. A separate Django service for login and roles, in its own container with its own database. The wp_users accounts must exist there after the move. At least two roles. One protected write endpoint in the main app, PATCH /api/brands/<slug>/, that only an editor may call.
+6. A small shared Python package, installed into both services, that holds the token check and the permission check, with its own tests.
+
+WHAT WE HAVE TO KEEP, AND WHAT WE DO NOT
+
+- Keep: the data, the URL slugs, the user accounts, and the structure of the styles.
+- Not required: the WordPress admin, plugin behavior beyond the shape of the data, a login screen, registration, image uploads, and a pixel match of the old theme.
+
+THE STACK WE WILL BUILD ON
+
+Python 3.13, Django 5.2, Django REST Framework, PostgreSQL 17 with one database per service, signed tokens (JWT) issued by the auth service, Gunicorn in front of each Django service, React 19 built with Vite and TypeScript, Dart Sass, and Docker Compose. Everything runs in Docker. Use the current release of each and write down the exact versions you ran.
+
+EVERYTHING THE WORK WILL BE JUDGED ON
+
+The customer says the point is not whether working code gets produced. It is how the work was directed, which decisions were owned, and how they are defended. They evaluate three things that concern you:
+
+1. Architectural judgment: the schema, the API contract, the service boundary, the shared code, the component boundary, the SCSS structure.
+2. How well we understand and can defend the code we submit. Anything in it that we cannot explain counts against us.
+3. Frontend craft: the React component's design, the CSS architecture, accessibility, responsive behavior.
+
+The eight decisions we will defend live. Read each in CHALLENGE.md in the customer's own words; in short:
+
+1. Schema modeling. A brand has a stored average rating and also has reviews with their own ratings: store it, derive it, or both. And how reviewer users are held.
+2. Postmeta strategy. Which of the many meta fields become real model fields, which become JSON, which are dropped.
+3. Migration approach. Why this way of moving the data, how it is run again safely, how it would scale to 100 times the data.
+4. API contract. The pagination shape, the filter and sort parameter names, and what would change for a mobile client.
+5. Component and state. Where the component's state lives, how filter and sort stay in step with the URL, the loading and error experience.
+6. SCSS architecture. Which partials, which tokens, how a second engineer adds a component without breaking ours.
+7. Service boundary. What each service owns, how the main app checks a token, what happens when the auth service is down, how a token is revoked or a role changed before the token expires.
+8. Shared library. What went in and what stayed out, how the two services pin and upgrade it, how a breaking change ships without deploying both at once.
+
+What is handed in, and so what must be true and runnable: the Django project; the migration command; the component; the SCSS tree under frontend/scss/; the auth service as its own project wired into the compose file; the shared package with its tests; and a README that tells how to run each part, how to get a token and call the protected endpoint, how to run the shared package's tests and how a new version reaches each service, how to compile the SCSS, how to run the migration and run it again safely, and a short section on the modeling decisions made, and what we would do differently with more time.
+
+And the live hour: a walkthrough, questions on the eight decisions, then a new requirement handed over on the call to design together. So a fact that would bend or break the design under a new requirement is worth as much as one that breaks it today.
+
+Anything you find that bears on one of the six things to build, one of the eight decisions, or one of the three things evaluated matters most. Say which.
+
+WHAT I NEED FROM YOU
+
+- Start the old site the way its own documents say, and say whether the documents were right.
+- Follow every kind of data from where it sits in WordPress to where it will sit in the new system: brands, reviews, ratings, industries, users and their passwords, slugs, dates, text and its encoding, the custom fields, the SEO fields.
+- For each one, tell me what it really is on the running system: how many, what shape, what odd cases, what is missing, what repeats, what the documents say that the data does not bear out.
+- Tell me what the old site does with that data that a visitor or a client would notice, so we know what the new one has to do.
+- Then stand up the new stack, every layer named above, bare, with each layer's own defaults: both Django services, both PostgreSQL databases, the API framework, the token check, Gunicorn, the shared package installed into both, the Vite build, the Sass compile. Move the real data across and follow it all the way out: through the pages, the API, the component in a headless browser inside a container, the protected endpoint. Never open a browser on the host machine.
+- Run the import through its whole life: first run, second run with nothing changed, after an edit in the source, after a delete in the source, after an edit and a delete in the new system, with an empty source, with one bad row.
+- At each step ask what breaks, what is lost, what changes meaning, what the new stack's defaults do with this data, and what the customer's requirement assumes that the data does not bear out.
+- Use Context7 for every library, framework, database and tool you touch: look up the current documentation for the exact version you are running before you write a line against it or state a fact about it. You may not rely on memory for any of it. A claim about a library's behavior that rests on memory is marked asserted only. Where Context7 has nothing, read the project's own documentation site and say so.
+- Use helpers if your tool has them, each on its own copy of the stack. Do not stop while a layer is unbuilt or a door into the data is untried.
+- Look at WordPress only as far as you need to in order to understand the data and its behavior. Do not audit WordPress for its own sake.
+
+HOW TO REPORT
+
+First, the data map. One row for each kind of data named above: where it sits in WordPress (table, key, or file), what it really is on the running system (count, type, shape, odd cases), where it lands in the new system, and what changes on the way (type, encoding, zone, length, what is dropped, what is computed). Every row is backed by a command and its output. The specs are written from this map, so it comes before the findings.
+
+Then the findings. Every finding is proven on the running system, with the command and the raw output kept in a file. One test per finding, each with a control. Reuse the real data. Mark each finding shown, asserted only, disproven or not tested, and say which of the six things to build and which of the eight decisions it bears on, and what a solution has to handle because of it. Before you report, run every command again from a cold start. Say what you did not check. Do not fix anything and do not write the design. Say what is true, and what it means for the problem it bears on.
